@@ -244,6 +244,9 @@ class ShopifySubscriptionBase(BaseModel):
     # Margen del canal: precio enviado = columna mapeada × este multiplicador.
     # 1.0 = se manda tal cual (comportamiento de siempre).
     price_multiplier: float = 1.0
+    # Reserva de seguridad: stock publicado = stock − reserva (mínimo 0).
+    # None = no tocar la que ya tiene guardada (los formularios viejos no la mandan).
+    stock_reserve: Optional[int] = None
     location_id: Optional[str] = None           # Bodega destino del stock
     is_active: bool = True
 

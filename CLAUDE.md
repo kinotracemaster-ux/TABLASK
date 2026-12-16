@@ -85,7 +85,9 @@ pytest -q
   Altas de la MISMA referencia (ej. "…-3" cuando ya existe "…-2") no cuentan como
   parecido sospechoso — mismo `sku_reference_base` con distinto número de variante.
 - **Stock negativo se respeta tal cual** (regla de Kino: el SYS manda); el 0 queda en 0.
-  La Revisión lo avisa, no lo frena.
+  La Revisión lo avisa, no lo frena. Excepción: destino con **reserva de stock**
+  (`stock_reserve`, `pricing.aplicar_reserva`): publica `stock − reserva`, mínimo 0.
+  La web de Poedagar usa reserva 3 (16-dic-2026); la Revisión lista lo que queda ≤ 3 para reponer.
 - **El Lavadero** limpia precio/stock/nombre antes de escribir; lo que no se puede
   limpiar se retiene y se reporta (`rejected`/`review`), no se escribe sucio.
 - **La API pide clave** (`auth.py`): variable `TABLASK_PASSWORD` + header `X-TablasK-Key`.

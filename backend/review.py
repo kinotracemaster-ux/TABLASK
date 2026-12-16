@@ -251,6 +251,7 @@ def _updates_for(sub, raw, sku_column):
         sub.compare_price_column_master, sub.barcode_column_master,
         sub.title_column_master, sub.product_type_column_master,
         price_multiplier=sub.price_multiplier or 1.0,
+        stock_reserve=sub.stock_reserve or 0,
     )
 
 
@@ -444,6 +445,31 @@ def build_review(db, shopify_ids=None, solo_skus=None, alertas_previas=None) -> 
             alerts.append(_alert("warning",
                                  f"{len(jumps)} precio(s) cambian más de ±{int(PRICE_JUMP_RATIO * 100)}% en '{sub.name}'.",
                                  sub.name, [f"{c['sku']}: {c['before']} → {c['after']}" for c in jumps]))
+        # Reserva de seguridad: los que tienen 1..reserva unidades reales se
+        # publican agotados. Lista para reponer (solo los que están en la web).
+        reserva = sub.stock_reserve or 0
+        if reserva > 0:
+            from .routers.shopify_subscriptions import build_updates_from_sheet as _b
+            from .pricing import stock_a_numero
+            en_web = {_norm(w) for w in skus_web} if skus_web else None
+            bajos = []
+            for u in _b(projected, sku_column, None, sub.stock_column_master):
+                n = stock_a_numero(u.get("stock"))
+                if n is None or not (0 < n <= reserva):
+                    continue
+                if en_web is not None and _norm(u["sku"]) not in en_web:
+                    continue
+                if solo_skus is not None and _norm(u["sku"]) not in solo_skus:
+                    continue
+                bajos.append({"sku": u["sku"], "stock": n})
+            bajos.sort(key=lambda x: (x["stock"], str(x["sku"])))
+            entry["reserva"] = reserva
+            entry["bajo_reserva"] = bajos
+            if bajos:
+                alerts.append(_alert("info", f"{len(bajos)} referencia(s) con {reserva} unidades o menos se muestran "
+                                             f"AGOTADAS en '{sub.name}' por la reserva de seguridad: conviene reponer "
+                                             f"(lista completa en el Excel).",
+                                     sub.name, [f"{b['sku']}: {b['stock']}" for b in bajos]))
         negs = stock_negative(changes)
         if negs:
             alerts.append(_alert("warning", f"{len(negs)} producto(s) quedarían con stock NEGATIVO en '{sub.name}' "
@@ -802,6 +828,11 @@ def excel_no_subidos(review: models.DailyReview) -> bytes:
     hoja("En la web sin archivo", ["Tienda", "SKU en la web", "Razón"],
          [(s.get("name"), w, "Está en la web pero no viene en el archivo del SYS: no se actualizó")
           for s in stores for w in s.get("en_web_sin_archivo") or []])
+
+    bajos = [(s.get("name"), b.get("sku"), b.get("stock"), s.get("reserva"))
+             for s in stores for b in s.get("bajo_reserva") or []]
+    if bajos:
+        hoja("Reponer (stock bajo)", ["Tienda", "SKU", "Unidades reales", "Reserva (se ve agotado)"], bajos)
 
     retenidos = []
     for p in report.get("processes", []):

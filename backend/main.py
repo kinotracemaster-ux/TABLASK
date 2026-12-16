@@ -168,6 +168,19 @@ for _col_sql in (
     except Exception as e:
         print("Migración price_multiplier omitida:", e)
 
+# Reserva de seguridad de stock por destino Shopify (stock − reserva, mínimo 0).
+# Al crear la columna (solo la primera vez) la web de Poedagar arranca con 3,
+# como pidió Kino el 16-dic-2026; después se cambia en Administración.
+try:
+    with engine.connect() as conn:
+        from sqlalchemy import text
+        conn.execute(text("ALTER TABLE shopify_subscriptions ADD COLUMN stock_reserve INTEGER DEFAULT 0"))
+        conn.execute(text("UPDATE shopify_subscriptions SET stock_reserve = 0 WHERE stock_reserve IS NULL"))
+        conn.execute(text("UPDATE shopify_subscriptions SET stock_reserve = 3 WHERE name = 'Shopi-Poe'"))
+        conn.commit()
+except Exception as e:
+    print("Migración stock_reserve omitida:", e)
+
 # Revisión diaria (modo "review" del piloto): columnas nuevas de schedule_config.
 # La tabla daily_reviews la crea create_all (es nueva).
 for _col_sql in (

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import get_db
 from ..sku_utils import find_header_index as _header_index
-from ..pricing import MULTIPLICADOR_MAX, aplicar_multiplicador, es_multiplicador_valido
+from ..pricing import MULTIPLICADOR_MAX, aplicar_multiplicador, aplicar_reserva, es_multiplicador_valido, es_reserva_valida
 
 router = APIRouter(prefix="/api/shopify-subscriptions", tags=["shopify-subscriptions"])
 
@@ -63,6 +63,8 @@ def _validate_payload(sub: schemas.ShopifySubscriptionCreate, db: Session):
             detail=f"El multiplicador de precio debe ser mayor que 0 y hasta {MULTIPLICADOR_MAX:g} "
                    f"(usá 1 para enviar la columna tal cual).",
         )
+    if sub.stock_reserve is not None and not es_reserva_valida(sub.stock_reserve):
+        raise HTTPException(status_code=400, detail="La reserva de stock debe ser un número entero entre 0 y 1000.")
     # Guardián: la misma columna de la Maestra no puede alimentar dos campos
     # distintos de Shopify (ej. mandar la columna de precio también como stock
     # escribiría el precio como cantidad de inventario en la tienda).
@@ -91,6 +93,8 @@ def _apply_payload(db_sub: models.ShopifySubscription, sub: schemas.ShopifySubsc
     db_sub.title_column_master = sub.title_column_master
     db_sub.product_type_column_master = sub.product_type_column_master
     db_sub.price_multiplier = float(sub.price_multiplier)
+    if sub.stock_reserve is not None:
+        db_sub.stock_reserve = int(sub.stock_reserve)
     db_sub.location_id = sub.location_id
     db_sub.is_active = sub.is_active
 
@@ -172,11 +176,12 @@ def _get_master_context(db: Session):
 def build_updates_from_sheet(raw: list, sku_col: str, price_col: Optional[str], stock_col: Optional[str],
                              compare_col: Optional[str] = None, barcode_col: Optional[str] = None,
                              title_col: Optional[str] = None, product_type_col: Optional[str] = None,
-                             price_multiplier: float = 1.0) -> list:
+                             price_multiplier: float = 1.0, stock_reserve: int = 0) -> list:
     """Convierte la matriz de la Maestra en updates [{sku, price?, stock?, ...}] para Shopify.
 
     `price_multiplier` es el margen del canal: se aplica SOLO al precio (no al
-    precio comparativo, que suele venir ya como valor final)."""
+    precio comparativo, que suele venir ya como valor final). `stock_reserve` es
+    la reserva de seguridad: se publica stock − reserva, mínimo 0."""
     headers = raw[0]
     si = _header_index(headers, sku_col)
     if si < 0:
@@ -196,7 +201,7 @@ def build_updates_from_sheet(raw: list, sku_col: str, price_col: Optional[str], 
         if pi >= 0:
             u["price"] = aplicar_multiplicador(row[pi] if pi < len(row) else "", price_multiplier)
         if ti >= 0:
-            u["stock"] = row[ti] if ti < len(row) else ""
+            u["stock"] = aplicar_reserva(row[ti] if ti < len(row) else "", stock_reserve)
         if ci >= 0:
             u["compare_at_price"] = row[ci] if ci < len(row) else ""
         if bi >= 0:
@@ -233,6 +238,7 @@ def push_now(sub_id: int, dry_run: bool = True, db: Session = Depends(get_db)):
         db_sub.compare_price_column_master, db_sub.barcode_column_master,
         db_sub.title_column_master, db_sub.product_type_column_master,
         price_multiplier=db_sub.price_multiplier or 1.0,
+        stock_reserve=db_sub.stock_reserve or 0,
     )
 
     connector = _create_connector(shop_conn)
