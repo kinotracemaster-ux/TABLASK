@@ -51,3 +51,50 @@ def aplicar_multiplicador(raw, mult):
     if numero is None:
         return raw          # no se pudo leer: que lo reporte el Lavadero
     return str(int(round(numero * m)))
+
+
+# ───────────────────────────────────────────── reserva de seguridad de stock
+# Shopify solo frena la venta cuando el stock llega a 0. Para no vender la
+# última(s) unidad(es) que quizá ya no están (desfase con la bodega), cada
+# destino puede guardar una reserva: se publica `stock real − reserva`, nunca
+# menos de 0. Con reserva 3, si quedan 3 o menos la web lo muestra agotado.
+# Reserva 0 (el default) = comportamiento de siempre: el stock va tal cual
+# (incluido el negativo, regla del SYS).
+
+RESERVA_MAX = 1000  # tope de sanidad
+
+
+def es_reserva_valida(reserva) -> bool:
+    try:
+        r = float(reserva)
+    except (TypeError, ValueError):
+        return False
+    return r == int(r) and 0 <= r <= RESERVA_MAX
+
+
+def stock_a_numero(raw):
+    """Stock ('5', '5.0', ' 3 ') → int, o None si no se puede leer."""
+    try:
+        f = float(str(raw).replace(",", ".").strip())
+    except (TypeError, ValueError):
+        return None
+    return int(f) if f == int(f) else None
+
+
+def aplicar_reserva(raw, reserva):
+    """Stock a publicar = máximo(stock en Master − reserva, 0).
+
+    Reserva 0 → `raw` tal cual (comportamiento de siempre). Con reserva, un
+    stock vacío o que no se puede leer devuelve None: la variante queda
+    PENDIENTE DE REVISIÓN y su stock en Shopify no se toca (un dato que falta
+    nunca se convierte en 0)."""
+    try:
+        r = int(reserva or 0)
+    except (TypeError, ValueError):
+        r = 0
+    if r <= 0:
+        return raw
+    n = stock_a_numero(raw) if raw not in (None, "") else None
+    if n is None:
+        return None
+    return str(max(n - r, 0))

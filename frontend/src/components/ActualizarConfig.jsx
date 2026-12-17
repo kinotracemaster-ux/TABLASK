@@ -74,7 +74,8 @@ export default function ActualizarConfig() {
       <div className={card}>
         <h3 className="font-semibold text-gray-800 flex items-center gap-2"><Store className="w-4 h-4 text-indigo-500" /> Tiendas que se actualizan</h3>
         <p className="text-xs text-gray-500">Por defecto, la web de Poedagar. Marcá otra si también querés actualizarla con el mismo archivo.
-          El multiplicador va sobre el precio del SYS: la web de Poedagar es el doble + 40% = × 2,8 (130.000 → 260.000 → 364.000).</p>
+          El multiplicador va sobre el precio del SYS: la web de Poedagar es el doble + 40% = × 2,8 (130.000 → 260.000 → 364.000).
+          La reserva es de seguridad: la web publica el stock del SYS menos esas unidades (mínimo 0). Con 3, si quedan 3 o menos sale agotado y aparece en la lista para reponer.</p>
         {cfg.tiendas.length === 0 ? (
           <p className="text-sm text-gray-600">Ninguna todavía: el destino de Poedagar (precio del SYS × 2,8) se crea solo con el primer archivo si hay una sola tienda conectada.</p>
         ) : (
@@ -95,6 +96,15 @@ export default function ActualizarConfig() {
                   }}
                   className="w-20 border rounded px-2 py-0.5 text-sm" />
                 {t.multiplicador === 2.8 && <span className="text-xs text-gray-500">(el doble + 40%)</span>}
+                <span className="text-xs text-gray-500 ml-2">reserva</span>
+                <input type="number" step="1" min="0" defaultValue={t.reserva ?? 0} disabled={!!busy}
+                  title="Unidades que no se publican: la web muestra stock − reserva. Con 3, si quedan 3 o menos sale agotado."
+                  onBlur={e => {
+                    const v = parseInt(e.target.value, 10);
+                    if (v >= 0 && v !== (t.reserva ?? 0)) guardar({ reservas: { [t.id]: v } }, `Reserva de ${t.name}: ${v} unidad(es).`);
+                  }}
+                  className="w-16 border rounded px-2 py-0.5 text-sm" />
+                <span className="text-xs text-gray-500">und.</span>
               </label>
             ))}
           </div>
