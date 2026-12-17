@@ -206,6 +206,8 @@ def write_sheet_data(spreadsheet_id: str, sheet_name: str, data: list) -> dict:
     Limpia el rango primero y luego escribe los datos frescos.
     data[0] debe ser la fila de cabeceras.
     """
+    from .maestra_protegida import frenar_si_maestra
+    frenar_si_maestra(spreadsheet_id, sheet_name)
     service = get_sheets_service()
     if not service:
         from fastapi import HTTPException
@@ -250,6 +252,8 @@ def write_sheet_data_surgical(spreadsheet_id: str, sheet_name: str, headers: lis
     - new_rows: [{"fields": {"precio": "90", "SKU": "NEW1"}}, ...]
     - total_rows_before: Cantidad de filas antes de añadir (para saber dónde apendizar)
     """
+    from .maestra_protegida import frenar_si_maestra
+    frenar_si_maestra(spreadsheet_id, sheet_name)
     service = get_sheets_service()
     if not service:
         from fastapi import HTTPException

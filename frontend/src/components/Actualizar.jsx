@@ -320,6 +320,16 @@ export default function Actualizar() {
     setBusy(null);
   };
 
+  const desdeMaestra = async () => {
+    setBusy('maestra'); setMsg(null);
+    try {
+      const r = await fetch(`${API}/api/actualizar/desde-maestra`, { method: 'POST' });
+      if (!r.ok) setMsg(await extractError(r, 'No se pudo revisar la Hoja master.'));
+      await load();
+    } catch { setMsg('No se pudo conectar con el servidor.'); }
+    setBusy(null);
+  };
+
   const accion = async (kind) => {
     const rev = estado?.revision;
     if (!rev) return;
@@ -359,7 +369,24 @@ export default function Actualizar() {
           </div>
         )}
 
-        {!pendiente && (
+        {!pendiente && estado?.maestra_solo_lectura && (
+          <div className="bg-white rounded-2xl border p-6 text-center space-y-3">
+            <p className="text-sm text-gray-600">
+              La Hoja master la actualiza el <b>visor de Kino</b> (archivos SYS y KYTE).
+              Acá solo se lleva lo que tiene la Hoja master a Shopify.
+            </p>
+            <button onClick={desdeMaestra} disabled={!!busy}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-60">
+              {busy === 'maestra' ? <Loader2 className="w-5 h-5 animate-spin" /> : <Database className="w-5 h-5" />}
+              {busy === 'maestra' ? 'Revisando… (puede tardar un minuto)' : 'Revisar Hoja master → Shopify'}
+            </button>
+            {estado?.tiendas?.length > 0 && (
+              <p className="text-sm text-gray-500">Se actualiza: <span className="font-medium text-gray-700">{estado.tiendas.join(', ')}</span></p>
+            )}
+          </div>
+        )}
+
+        {!pendiente && !estado?.maestra_solo_lectura && (
           <>
             <Soltar onFile={subir} busy={busy === 'upload'} />
             {estado?.tiendas?.length > 0 && (
@@ -386,7 +413,7 @@ export default function Actualizar() {
         {pendiente && (
           <>
             <Revision rev={rev} busy={busy} onAprobar={() => accion('apply')} onDescartar={() => accion('discard')} />
-            <Soltar onFile={subir} busy={busy === 'upload'} compacta />
+            {!estado?.maestra_solo_lectura && <Soltar onFile={subir} busy={busy === 'upload'} compacta />}
           </>
         )}
 

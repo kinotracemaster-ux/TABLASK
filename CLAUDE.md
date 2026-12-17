@@ -60,6 +60,7 @@ pytest -q
 ```
 
 ## Convenciones y reglas duras (no romper)
+- **La Hoja master es de solo lectura para TablasK** (17-dic-2026): la escribe el visor de Kino (SYS/KYTE). No agregar escrituras a la pestaña Master/Maestra; `maestra_protegida.py` las frena.
 - **La Maestra vive en Google Sheets**, no en Postgres. El motor escribe celda por
   celda (`write_sheet_data_surgical`), nunca reescribe la matriz completa.
 - **El SKU es la llave.** El cruce usa SKU *normalizado* (`normalize_sku_for_match`);
