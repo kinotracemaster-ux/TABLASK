@@ -13,6 +13,7 @@ from .. import avisos, models
 from ..actualizar import (ActualizarError, conexion_destino, conexiones_candidatas, maestra_enlazada,
                           recibir_archivo, revisar_buzon_drive, ultimo_drive)
 from ..database import get_db
+from ..maestra_protegida import solo_lectura
 from ..scheduler import get_or_create_config
 from .connections import _solo_id_de_carpeta
 from .reviews import _full
@@ -47,6 +48,7 @@ def _estado(db) -> dict:
         },
         "drive": {"carpeta": cfg.drive_folder_id, "ultimo": ultimo_drive(cfg)},
         "telegram": avisos.configurado(),
+        "maestra_solo_lectura": solo_lectura(),
         "revision": _full(r) if r else None,
     }
 
@@ -69,6 +71,17 @@ def subir_archivo(file: UploadFile = File(...), db: Session = Depends(get_db)):
     out = _full(rev)
     out["configurado"] = configurado
     return out
+
+
+@router.post("/desde-maestra")
+def revisar_desde_maestra(db: Session = Depends(get_db)):
+    """Sin archivo: compara la Hoja master (que actualiza el visor) contra las
+    tiendas y arma la revisión. Solo los códigos que existen en la web: los
+    demás no se suben (nunca se crean productos)."""
+    from ..actualizar import _codigos_web
+    from ..review import run_review
+    rev = run_review(db, trigger="manual", solo_skus=_codigos_web(db))
+    return _full(rev)
 
 
 # ───────────────────────────────────────────── configuración (Administración)

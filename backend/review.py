@@ -295,9 +295,16 @@ def build_review(db, shopify_ids=None, solo_skus=None, alertas_previas=None) -> 
     master_base = get_sheet_data(master_conn, f"{master_sheet}!A1:Z") or []
     projected = [list(r) for r in master_base]
 
-    # 1) Fuentes activas → Maestra (vista previa)
+    # 1) Fuentes activas → Maestra (vista previa). Con la Hoja master en solo
+    # lectura (la actualiza el visor) no se calcula: se compara la Maestra tal
+    # cual está contra Shopify.
+    from .maestra_protegida import solo_lectura
     now = datetime.utcnow()
-    for proc in db.query(models.Process).filter(models.Process.is_active == True).all():  # noqa: E712
+    fuentes = [] if solo_lectura() else \
+        db.query(models.Process).filter(models.Process.is_active == True).all()  # noqa: E712
+    if solo_lectura():
+        report["maestra_solo_lectura"] = True
+    for proc in fuentes:
         entry = {"process_id": proc.id, "name": proc.name, "status": "ok",
                  "changes": [], "new_rows": []}
         report["processes"].append(entry)
