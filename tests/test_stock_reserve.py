@@ -20,10 +20,14 @@ def test_reserva_cero_deja_el_valor_tal_cual():
     assert aplicar_reserva("7", None) == "7"
 
 
-def test_valores_no_leibles_pasan_tal_cual():
-    assert aplicar_reserva("", 3) == ""
+def test_dato_faltante_queda_pendiente_no_en_cero():
+    # Vacío o ilegible en la Master: None = no se toca el stock en Shopify.
+    assert aplicar_reserva("", 3) is None
     assert aplicar_reserva(None, 3) is None
-    assert aplicar_reserva("abc", 3) == "abc"
+    assert aplicar_reserva("abc", 3) is None
+    assert aplicar_reserva("2.5", 3) is None
+    # Sin reserva (Shopi-Kino) todo sigue como antes.
+    assert aplicar_reserva("", 0) == ""
 
 
 def test_validacion():
@@ -46,3 +50,22 @@ def test_build_shopify_updates_aplica_reserva():
     by = {u["sku"]: u for u in ups}
     assert by["A-1"]["stock"] == "2"
     assert by["A-2"]["price"] == "10"
+
+
+def test_aceptacion_p680():
+    """Prueba de aceptación de Kino: P680-1 con 1 en Master → agotada;
+    P680-7 con 4 → 1 disponible. P680-9 sin dato → pendiente (no se envía)."""
+    raw = [["SKU", "Precio", "Stock"], ["P680-1", "100", "1"], ["P680-7", "100", "4"], ["P680-9", "100", ""]]
+    ups = {u["sku"]: u for u in build_updates_from_sheet(raw, "SKU", None, "Stock", stock_reserve=3)}
+    assert ups["P680-1"]["stock"] == "0"
+    assert ups["P680-7"]["stock"] == "1"
+    assert ups["P680-9"]["stock"] is None
+    # La Master no se modifica.
+    assert raw[1][2] == "1" and raw[2][2] == "4"
+
+
+def test_shopi_kino_sin_reserva():
+    raw = [["SKU", "Stock"], ["P680-1", "1"], ["X-1", "-2"]]
+    ups = build_updates_from_sheet(raw, "SKU", None, "Stock")  # reserva por defecto 0
+    assert [u["stock"] for u in ups] == ["1", "-2"]
+

@@ -82,17 +82,19 @@ def stock_a_numero(raw):
 
 
 def aplicar_reserva(raw, reserva):
-    """Stock a publicar = stock real − reserva, mínimo 0. Si la reserva es 0
-    o el valor no se puede leer, devuelve `raw` tal cual (lo reporta el Lavadero)."""
-    if raw in (None, ""):
-        return raw
+    """Stock a publicar = máximo(stock en Master − reserva, 0).
+
+    Reserva 0 → `raw` tal cual (comportamiento de siempre). Con reserva, un
+    stock vacío o que no se puede leer devuelve None: la variante queda
+    PENDIENTE DE REVISIÓN y su stock en Shopify no se toca (un dato que falta
+    nunca se convierte en 0)."""
     try:
         r = int(reserva or 0)
     except (TypeError, ValueError):
-        return raw
+        r = 0
     if r <= 0:
         return raw
-    n = stock_a_numero(raw)
+    n = stock_a_numero(raw) if raw not in (None, "") else None
     if n is None:
-        return raw
+        return None
     return str(max(n - r, 0))
