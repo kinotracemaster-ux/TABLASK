@@ -51,7 +51,7 @@ export default function ActualizarConfig() {
       <div>
         <h2 className="text-2xl font-bold text-gray-800">Pantalla Actualizar</h2>
         <p className="text-sm text-gray-500">
-          Lo que el equipo usa todos los días: subir el archivo del SYS, revisar y aprobar.{' '}
+          Lo que el equipo usa todos los días: comparar la Hoja master con la tienda.{' '}
           <Link to="/" className="text-indigo-600 hover:underline">Abrir la pantalla →</Link>
         </p>
       </div>

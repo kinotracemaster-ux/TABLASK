@@ -9,6 +9,7 @@ import { extractError, formatError } from '../utils/errors';
 import RunFlowModal from './RunFlowModal';
 import ShopifyFieldMapper from './ShopifyFieldMapper';
 import { ShopifyPushPreviewDetails, ShopifyPushResultSummary } from './ShopifyPushDetails';
+import { useSoloLectura, AVISO_SOLO_LECTURA } from '../utils/soloLectura';
 
 const API = import.meta.env.VITE_API_URL || '';
 const ALLOWED_FILE_EXT = ['.csv', '.xls', '.xlsx'];
@@ -485,6 +486,7 @@ export default function UpdateMaster() {
   const [shopMultiplier, setShopMultiplier] = useState(1);
   const [shopLocError, setShopLocError] = useState(null);
   const [shopBusy, setShopBusy] = useState(false);
+  const soloLectura = useSoloLectura();
   const [shopPreview, setShopPreview] = useState(null);
   const [shopResult, setShopResult] = useState(null);
   const [shopError, setShopError] = useState(null);
@@ -1442,12 +1444,16 @@ export default function UpdateMaster() {
                           className="flex items-center gap-2 border border-green-300 text-green-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 disabled:opacity-50">
                           <Eye className="w-4 h-4" /> {shopBusy ? 'Calculando...' : 'Previsualizar'}
                         </button>
-                        <button type="button"
-                          onClick={() => { if (window.confirm('Esto ESCRIBIRÁ precio/stock en la tienda Shopify. ¿Continuar?')) runShopifyPush(false); }}
-                          disabled={shopBusy || !shopPreview}
-                          className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50">
-                          <Send className="w-4 h-4" /> Enviar a Shopify
-                        </button>
+                        {soloLectura.shopify ? (
+                          <span className="text-xs text-gray-500">{AVISO_SOLO_LECTURA}</span>
+                        ) : (
+                          <button type="button"
+                            onClick={() => { if (window.confirm('Esto ESCRIBIRÁ precio/stock en la tienda Shopify. ¿Continuar?')) runShopifyPush(false); }}
+                            disabled={shopBusy || !shopPreview}
+                            className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+                            <Send className="w-4 h-4" /> Enviar a Shopify
+                          </button>
+                        )}
                       </div>
 
                       {shopError && (

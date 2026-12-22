@@ -137,7 +137,7 @@ export default function AutoSyncPanel({ onRan }) {
             <p className="text-xs text-gray-500">
               {on
                 ? <>{review ? 'Revisa' : 'Corre todas las fuentes'} {freqLabel}
-                    {review && ' y te deja el reporte para aprobar'}
+                    {review && ' y te deja el reporte para comparar'}
                     {cfg.next_run_at && <> · próxima {timeUntil(cfg.next_run_at)}</>}</>
                 : review
                   ? 'Revisá todos los días sin abrir la app: nada se aplica sin tu OK.'

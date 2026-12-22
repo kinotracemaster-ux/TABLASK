@@ -27,6 +27,7 @@ from datetime import datetime
 
 from . import models
 from .sku_utils import find_header_index, normalize_sku_for_match
+from .maestra_protegida import shopify_solo_lectura, solo_lectura
 
 # Tope de líneas guardadas por fuente/tienda (lo que se puede aprobar). Muy por
 # encima de un día normal; si se supera, se avisa con una alerta.
@@ -299,7 +300,6 @@ def build_review(db, shopify_ids=None, solo_skus=None, alertas_previas=None) -> 
     # 1) Fuentes activas → Maestra (vista previa). Con la Hoja master en solo
     # lectura (la actualiza el visor) no se calcula: se compara la Maestra tal
     # cual está contra Shopify.
-    from .maestra_protegida import solo_lectura
     now = datetime.utcnow()
     fuentes = [] if solo_lectura() else \
         db.query(models.Process).filter(models.Process.is_active == True).all()  # noqa: E712
@@ -590,7 +590,9 @@ def run_review(db, trigger: str = "programada", solo_skus=None, alertas_previas=
                   f"Revisión diaria #{rev.id} lista: {t.get('master_changes', 0)} cambios y "
                   f"{t.get('master_new', 0)} altas en la Maestra, {t.get('store_changes', 0)} cambios en tiendas, "
                   f"{t.get('alerts_danger', 0)} alertas rojas. "
-                  + ("Esperando aprobación." if status == "pendiente" else "Todo cuadra, nada que aplicar."))
+                  + ("Todo cuadra, nada que aplicar." if status != "pendiente" else
+                     "Hay diferencias (solo comparación)." if solo_lectura() and shopify_solo_lectura()
+                     else "Esperando aprobación."))
     return rev
 
 
@@ -610,6 +612,8 @@ def apply_review(db, review: models.DailyReview) -> dict:
 
     with _LOCK:
         db.refresh(review)
+        if solo_lectura() and shopify_solo_lectura():
+            raise ReviewError("Esta revisión es solo de comparación: no hay nada que aprobar en TablasK.")
         if review.status != "pendiente":
             raise ReviewError(f"Esta revisión ya no está pendiente (estado: {review.status}).")
         latest = db.query(models.DailyReview).order_by(models.DailyReview.id.desc()).first()

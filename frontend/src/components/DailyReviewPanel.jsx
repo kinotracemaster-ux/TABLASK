@@ -4,10 +4,12 @@ import {
   Database, Store, RefreshCw, Link2, XCircle,
 } from 'lucide-react';
 import { extractError } from '../utils/errors';
+import { useSoloLectura, AVISO_SOLO_LECTURA } from '../utils/soloLectura';
 
 const API = import.meta.env.VITE_API_URL || '';
 const PAGE = 100;
 
+const SOLO_DIFERENCIAS = { label: 'Hay diferencias (solo comparación)', cls: 'bg-gray-100 text-gray-700' };
 const STATUS = {
   pendiente: { label: 'Pendiente de tu aprobación', cls: 'bg-amber-100 text-amber-800' },
   sin_cambios: { label: 'Todo cuadra', cls: 'bg-green-100 text-green-800' },
@@ -108,6 +110,9 @@ export default function DailyReviewPanel({ refreshKey }) {
   const [rev, setRev] = useState(undefined);
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(null);
+  const soloLectura = useSoloLectura();
+  // Con ambas en solo lectura no hay nada que aprobar: la revisión solo compara.
+  const soloComparar = soloLectura.maestra && soloLectura.shopify;
   const [msg, setMsg] = useState(null);
   const [copied, setCopied] = useState(false);
 
@@ -149,7 +154,7 @@ export default function DailyReviewPanel({ refreshKey }) {
 
   const report = rev?.report || {};
   const t = report.totals || {};
-  const st = STATUS[rev?.status] || STATUS.error;
+  const st = (soloComparar && rev?.status === 'pendiente' ? SOLO_DIFERENCIAS : STATUS[rev?.status] || STATUS.error);
   const alerts = report.alerts || [];
   const pending = rev?.status === 'pendiente';
   const applied = rev?.apply_summary;
@@ -245,7 +250,7 @@ export default function DailyReviewPanel({ refreshKey }) {
             ))}
           </div>
 
-          {pending && ((downstream.sheets || []).length > 0 || (downstream.api || []).length > 0 || (report.stores_not_reviewed || []).length > 0) && (
+          {pending && !soloComparar && ((downstream.sheets || []).length > 0 || (downstream.api || []).length > 0 || (report.stores_not_reviewed || []).length > 0) && (
             <p className="text-xs text-gray-500">
               {((downstream.sheets || []).length > 0 || (downstream.api || []).length > 0) && (
                 <>Al aprobar, como en un correr normal, también se actualizan: {[...(downstream.sheets || []), ...(downstream.api || [])].join(', ')}. </>
@@ -258,15 +263,19 @@ export default function DailyReviewPanel({ refreshKey }) {
 
           {pending && (
             <div className="flex items-center gap-2 flex-wrap">
-              <button onClick={() => act('apply')} disabled={!!busy}
-                className="flex items-center gap-1.5 text-sm font-semibold text-white bg-indigo-600 rounded-lg px-4 py-2 hover:bg-indigo-700 disabled:opacity-50">
-                <CheckCircle2 className="w-4 h-4" /> {busy === 'apply' ? 'Aplicando…' : 'Aprobar y aplicar'}
-              </button>
+              {soloComparar ? (
+                <span className="text-xs text-gray-500">{AVISO_SOLO_LECTURA}</span>
+              ) : (
+                <button onClick={() => act('apply')} disabled={!!busy}
+                  className="flex items-center gap-1.5 text-sm font-semibold text-white bg-indigo-600 rounded-lg px-4 py-2 hover:bg-indigo-700 disabled:opacity-50">
+                  <CheckCircle2 className="w-4 h-4" /> {busy === 'apply' ? 'Aplicando…' : 'Aprobar y aplicar'}
+                </button>
+              )}
               <button onClick={() => act('discard')} disabled={!!busy}
                 className="flex items-center gap-1.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50 disabled:opacity-50">
                 <XCircle className="w-4 h-4" /> Descartar
               </button>
-              <span className="text-xs text-gray-400">Solo se aplica lo revisado que siga vigente.</span>
+              <span className="text-xs text-gray-400">{soloComparar ? '' : 'Solo se aplica lo revisado que siga vigente.'}</span>
             </div>
           )}
 

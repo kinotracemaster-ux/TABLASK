@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Store, RefreshCw, Save, CheckCircle2, AlertTriangle, Eye, Send } from 'lucide-react';
 import { extractError, formatError } from '../utils/errors';
+import { useSoloLectura, AVISO_SOLO_LECTURA } from '../utils/soloLectura';
 
 const API = import.meta.env.VITE_API_URL || '';
 
 export default function ShopifyMasterSync() {
   const [loading, setLoading] = useState(true);
+  const soloLectura = useSoloLectura();
   const [shopConns, setShopConns] = useState([]);
   const [masterCols, setMasterCols] = useState([]);
 
@@ -183,10 +185,14 @@ export default function ShopifyMasterSync() {
             className="flex items-center gap-2 border border-green-300 text-green-700 px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-green-50 disabled:opacity-50">
             <Eye className="w-4 h-4" /> {previewing ? 'Calculando...' : 'Previsualizar'}
           </button>
-          <button onClick={runApply} disabled={!preview || applying}
-            className="flex items-center gap-2 bg-green-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50">
-            <Send className="w-4 h-4" /> {applying ? 'Sincronizando...' : 'Sincronizar ahora'}
-          </button>
+          {soloLectura.maestra ? (
+            <span className="text-xs text-gray-500">{AVISO_SOLO_LECTURA}</span>
+          ) : (
+            <button onClick={runApply} disabled={!preview || applying}
+              className="flex items-center gap-2 bg-green-600 text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-green-700 disabled:opacity-50">
+              <Send className="w-4 h-4" /> {applying ? 'Sincronizando...' : 'Sincronizar ahora'}
+            </button>
+          )}
         </div>
 
         {!configReady && <p className="text-xs text-gray-400 mt-2">Completá la configuración de arriba primero.</p>}

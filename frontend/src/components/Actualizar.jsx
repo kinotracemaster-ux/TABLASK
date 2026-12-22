@@ -249,7 +249,7 @@ function Revision({ rev, busy, onAprobar, onDescartar, soloComparar }) {
           className="flex items-center gap-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 rounded-xl px-4 py-3 hover:bg-gray-50 disabled:opacity-50">
           <XCircle className="w-4 h-4" /> Descartar
         </button>
-        {t.master_changes + t.master_new > 0 && (
+        {!soloComparar && t.master_changes + t.master_new > 0 && (
           <span className="text-xs text-gray-400 flex items-center gap-1">
             <Database className="w-3.5 h-3.5" /> También se actualiza la Tabla Maestra.
           </span>

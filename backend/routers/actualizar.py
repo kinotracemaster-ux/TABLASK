@@ -74,6 +74,12 @@ def subir_archivo(file: UploadFile = File(...), db: Session = Depends(get_db)):
     return out
 
 
+@router.get("/solo-lectura")
+def modo_solo_lectura():
+    """Para que la pantalla oculte los botones que el servidor rechazaría."""
+    return {"maestra": solo_lectura(), "shopify": shopify_solo_lectura()}
+
+
 @router.post("/desde-maestra")
 def revisar_desde_maestra(db: Session = Depends(get_db)):
     """Sin archivo: compara la Hoja master (que actualiza el visor) contra las

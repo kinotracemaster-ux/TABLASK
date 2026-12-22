@@ -9,6 +9,8 @@ import json
 import os
 import urllib.request
 
+from .maestra_protegida import shopify_solo_lectura, solo_lectura
+
 
 def configurado() -> bool:
     return bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"))
@@ -30,7 +32,10 @@ def texto_revision(report: dict, status: str, origen: str = "") -> str:
     if rojas or amarillas:
         lineas.append(f"Alertas: {rojas} importantes, {amarillas} para revisar")
     url = os.getenv("TABLASK_PUBLIC_URL", "").rstrip("/")
-    lineas.append(f"Revisá y aprobá aquí: {url}/" if url else "Entrá a TablasK para revisar y aprobar.")
+    if solo_lectura() and shopify_solo_lectura():
+        lineas.append("Solo comparación: los cambios se hacen desde el visor de Kino." + (f" Ver: {url}/" if url else ""))
+    else:
+        lineas.append(f"Revisá y aprobá aquí: {url}/" if url else "Entrá a TablasK para revisar y aprobar.")
     return "\n".join(lineas)
 
 
