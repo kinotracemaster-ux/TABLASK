@@ -4,7 +4,7 @@ from typing import List, Dict, Any
 from .models import FieldSubscription, Connection, ShopifySubscription, ApiSubscription, Project, Process
 from .services import get_sheet_data, write_sheet_data_surgical
 from .database import SessionLocal
-from .pricing import aplicar_multiplicador
+from .pricing import aplicar_multiplicador, aplicar_reserva
 
 def propagate_changes(project_id: int, changes: List[Dict[str, Any]], new_rows: List[Dict[str, Any]]):
     """
@@ -152,7 +152,7 @@ def build_shopify_updates(changes: List[Dict[str, Any]], new_rows: List[Dict[str
                           price_col: str, stock_col: str,
                           compare_col: str = None, barcode_col: str = None,
                           title_col: str = None, product_type_col: str = None,
-                          price_multiplier: float = 1.0) -> List[Dict[str, Any]]:
+                          price_multiplier: float = 1.0, stock_reserve: int = 0) -> List[Dict[str, Any]]:
     """
     Convierte el diff de la Maestra en updates por SKU para Shopify:
     [{"sku": ..., "price"?: ..., "stock"?: ..., "compare_at_price"?: ..., "barcode"?: ...,
@@ -177,8 +177,13 @@ def build_shopify_updates(changes: List[Dict[str, Any]], new_rows: List[Dict[str
         return by_sku.setdefault(sku, {"sku": sku})
 
     def valor(key, raw):
-        # El margen del canal aplica SOLO al precio (ver backend/pricing.py).
-        return aplicar_multiplicador(raw, price_multiplier) if key == "price" else raw
+        # El margen del canal aplica SOLO al precio; la reserva SOLO al stock
+        # (ver backend/pricing.py).
+        if key == "price":
+            return aplicar_multiplicador(raw, price_multiplier)
+        if key == "stock":
+            return aplicar_reserva(raw, stock_reserve)
+        return raw
 
     for ch in changes:
         key = field_map.get(ch.get("field"))
@@ -209,7 +214,8 @@ def _push_shopify_subscriptions(db, changes: List[Dict[str, Any]], new_rows: Lis
             updates = build_shopify_updates(changes, new_rows, sub.price_column_master, sub.stock_column_master,
                                             sub.compare_price_column_master, sub.barcode_column_master,
                                             sub.title_column_master, sub.product_type_column_master,
-                                            price_multiplier=sub.price_multiplier or 1.0)
+                                            price_multiplier=sub.price_multiplier or 1.0,
+                                            stock_reserve=sub.stock_reserve or 0)
             if not updates:
                 continue  # El diff no tocó ningún campo mapeado: nada que enviar a esta tienda
 

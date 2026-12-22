@@ -429,3 +429,13 @@ def test_dry_run_flags_title_conflict_between_variants(conn):
     assert summary["conflicts_total"] == 2
     assert {"sku": "1203", "field": "Nombre", "value": "Reloj Rojo"} in summary["conflicts"]
     assert {"sku": "45", "field": "Nombre", "value": "Reloj Azul"} in summary["conflicts"]
+
+
+def test_stock_pendiente_none_no_se_escribe(conn):
+    # Reserva de stock: un dato faltante en la Master llega como None y NO
+    # se convierte en 0 en la tienda (ni se lista como cambio en la revisión).
+    real = conn.push_updates([{"sku": "1203", "stock": None}], do_price=False, do_stock=True, dry_run=False)
+    assert real["stock_updated"] == 0
+    assert conn._calls["stock"] == []
+    prev = conn.push_updates([{"sku": "1203", "stock": None}], do_price=False, do_stock=True, dry_run=True)
+    assert prev["changes"] == []

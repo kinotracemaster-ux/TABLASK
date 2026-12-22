@@ -28,6 +28,7 @@ class ActualizarError(Exception):
 # 130.000 en el SYS y 364.000 en la web (× 2,8). Ojo: el × 1,4 es sobre el
 # precio de Kyte, que ya es SYS × 2.
 MULT_POEDAGAR = float(os.getenv("TABLASK_MULT_POEDAGAR", "2.8"))
+RESERVA_POEDAGAR = 3  # reserva de seguridad de stock de la web (pedido de Kino, 16-dic-2026)
 # Por ahora se valida SOLO Poedagar: del archivo del SYS (trae todas las
 # marcas) quedan los códigos que están en la web o cuya descripción la nombra.
 MARCA = os.getenv("TABLASK_MARCA", "POEDAGAR").strip().upper()
@@ -207,7 +208,8 @@ def asegurar_tienda(db, conn: models.Connection) -> List[str]:
         return []
     db.add(models.ShopifySubscription(
         name="Shopi-Poe", connection_id=tiendas[0].id, price_column_master=precio,
-        stock_column_master=stock, price_multiplier=MULT_POEDAGAR, is_active=True))
+        stock_column_master=stock, price_multiplier=MULT_POEDAGAR,
+        stock_reserve=RESERVA_POEDAGAR, is_active=True))
     db.commit()
     return [f"Destino 'Shopi-Poe' creado para {tiendas[0].shopify_domain or tiendas[0].name} "
             f"(precio × {str(MULT_POEDAGAR).replace('.', ',')})"]

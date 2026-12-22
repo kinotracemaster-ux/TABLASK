@@ -65,6 +65,9 @@ Todo fusionado en `main` y desplegado (PR #1 … #69):
   Shopify y códigos de número doble. Todo lo demás pasó a `/admin`.
 - **Script del PC** `herramientas/subir_excel/` (instrucciones en su `LEEME.md`) para subir el Excel
   del día antes de la revisión.
+- **Reserva de seguridad de stock** (16-dic-2026): cada destino Shopify tiene `stock_reserve`;
+  se publica `stock − reserva` (mínimo 0). Shopi-Poe arranca en 3 (se cambia en Administración →
+  Pantalla Actualizar). La Revisión avisa y el Excel trae la hoja "Reponer (stock bajo)".
 
 Fuera de TablasK pero del mismo objetivo:
 - `INVENTARIO-RAPIDO-K`: arreglado el lector de precios del archivo SYS

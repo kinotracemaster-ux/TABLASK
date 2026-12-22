@@ -90,6 +90,7 @@ class ConfigActualizar(BaseModel):
     drive_folder: Optional[str] = None   # id o link de la carpeta; "" = quitar
     tiendas: Optional[List[int]] = None  # destinos Shopify a actualizar; [] o todas = todas
     multiplicadores: Optional[Dict[int, float]] = None  # {id destino: precio SYS × esto}
+    reservas: Optional[Dict[int, int]] = None           # {id destino: stock publicado = stock − esto}
 
 
 @router.get("/config")
@@ -100,6 +101,7 @@ def ver_config(db: Session = Depends(get_db)):
         "upload_connection_id": cfg.upload_connection_id,
         "actual": (lambda c: {"id": c.id, "name": c.name} if c else None)(conexion_destino(db, cfg)),
         "tiendas": [{"id": s.id, "name": s.name, "multiplicador": s.price_multiplier or 1.0,
+                     "reserva": s.stock_reserve or 0,
                      "elegida": s in elegidas}
                     for s in db.query(models.ShopifySubscription).filter(
                         models.ShopifySubscription.is_active == True).all()],  # noqa: E712
@@ -127,6 +129,14 @@ def guardar_config(req: ConfigActualizar, db: Session = Depends(get_db)):
             sub = db.query(models.ShopifySubscription).filter(models.ShopifySubscription.id == int(sid)).first()
             if sub:
                 sub.price_multiplier = float(mult)
+    if req.reservas:
+        from ..pricing import es_reserva_valida
+        for sid, res in req.reservas.items():
+            if not es_reserva_valida(res):
+                raise HTTPException(status_code=400, detail=f"Reserva inválida: {res} (entero de 0 a 1000).")
+            sub = db.query(models.ShopifySubscription).filter(models.ShopifySubscription.id == int(sid)).first()
+            if sub:
+                sub.stock_reserve = int(res)
     if req.tiendas is not None:
         activas = {s.id for s in db.query(models.ShopifySubscription).filter(
             models.ShopifySubscription.is_active == True).all()}  # noqa: E712

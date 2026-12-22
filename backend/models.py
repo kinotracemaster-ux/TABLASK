@@ -200,6 +200,10 @@ class ShopifySubscription(Base):
     # este multiplicador (ej. la web de Poedagar vende a precio base × 2,8).
     # 1.0 = la columna se manda tal cual, que es como funcionaba antes.
     price_multiplier = Column(Float, default=1.0)
+    # Reserva de seguridad de stock: se publica stock real − esta cantidad,
+    # mínimo 0 (con 3, si quedan 3 o menos la tienda lo muestra agotado).
+    # 0 = el stock va tal cual, como antes.
+    stock_reserve = Column(Integer, default=0)
     # Ubicación/bodega destino del stock (gid://shopify/Location/...). Si es nulo
     # y la tienda tiene una sola bodega, se usa esa.
     location_id = Column(String, nullable=True)

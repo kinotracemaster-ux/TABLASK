@@ -251,6 +251,7 @@ def _updates_for(sub, raw, sku_column):
         sub.compare_price_column_master, sub.barcode_column_master,
         sub.title_column_master, sub.product_type_column_master,
         price_multiplier=sub.price_multiplier or 1.0,
+        stock_reserve=sub.stock_reserve or 0,
     )
 
 
@@ -451,6 +452,44 @@ def build_review(db, shopify_ids=None, solo_skus=None, alertas_previas=None) -> 
             alerts.append(_alert("warning",
                                  f"{len(jumps)} precio(s) cambian más de ±{int(PRICE_JUMP_RATIO * 100)}% en '{sub.name}'.",
                                  sub.name, [f"{c['sku']}: {c['before']} → {c['after']}" for c in jumps]))
+        # Reserva de seguridad (solo destinos con reserva, ej. la web de
+        # Poedagar; Shopi-Kino queda en 0). Dos listas, solo de SKU que están
+        # en la web: los que con la reserva quedan agotados (1..reserva
+        # unidades reales → reponer) y los que no tienen dato de stock en la
+        # Master (pendientes de revisión: su stock en Shopify no se toca).
+        reserva = sub.stock_reserve or 0
+        if reserva > 0 and sub.stock_column_master:
+            from .routers.shopify_subscriptions import build_updates_from_sheet as _b
+            from .pricing import stock_a_numero
+            en_web = {_norm(w) for w in skus_web} if skus_web else None
+            bajos, pendientes = [], []
+            for u in _b(projected, sku_column, None, sub.stock_column_master):
+                k = _norm(u["sku"])
+                if en_web is not None and k not in en_web:
+                    continue
+                if solo_skus is not None and k not in solo_skus:
+                    continue
+                raw = u.get("stock")
+                n = stock_a_numero(raw) if raw not in (None, "") else None
+                if n is None:
+                    pendientes.append({"sku": u["sku"], "stock": "" if raw is None else str(raw)})
+                elif 0 < n <= reserva:
+                    bajos.append({"sku": u["sku"], "stock": n})
+            bajos.sort(key=lambda x: (x["stock"], str(x["sku"])))
+            entry["reserva"] = reserva
+            entry["bajo_reserva"] = bajos
+            entry["stock_pendiente"] = pendientes
+            if bajos:
+                alerts.append(_alert("info", f"{len(bajos)} variante(s) con {reserva} unidades o menos se muestran "
+                                             f"AGOTADAS en '{sub.name}' por la reserva de seguridad (el modelo sigue "
+                                             f"a la venta si tiene otra variante con stock). Conviene reponer: lista "
+                                             f"completa en el Excel.",
+                                     sub.name, [f"{b['sku']}: {b['stock']}" for b in bajos]))
+            if pendientes:
+                alerts.append(_alert("warning", f"{len(pendientes)} variante(s) de '{sub.name}' no tienen stock en la "
+                                                f"Master (vacío o ilegible): quedan pendientes de revisión y su stock "
+                                                f"en la web NO se cambia.",
+                                     sub.name, [f"{p['sku']}: {p['stock'] or '(vacío)'}" for p in pendientes]))
         negs = stock_negative(changes)
         if negs:
             alerts.append(_alert("warning", f"{len(negs)} producto(s) quedarían con stock NEGATIVO en '{sub.name}' "
@@ -809,6 +848,16 @@ def excel_no_subidos(review: models.DailyReview) -> bytes:
     hoja("En la web sin archivo", ["Tienda", "SKU en la web", "Razón"],
          [(s.get("name"), w, "Está en la web pero no viene en el archivo del SYS: no se actualizó")
           for s in stores for w in s.get("en_web_sin_archivo") or []])
+
+    bajos = [(s.get("name"), b.get("sku"), b.get("stock"), s.get("reserva"))
+             for s in stores for b in s.get("bajo_reserva") or []]
+    if bajos:
+        hoja("Reponer (stock bajo)", ["Tienda", "SKU", "Unidades reales", "Reserva (se ve agotado)"], bajos)
+    pend = [(s.get("name"), p.get("sku"), p.get("stock") or "(vacío)",
+             "Sin stock confirmado en la Master: no se cambió en la web")
+            for s in stores for p in s.get("stock_pendiente") or []]
+    if pend:
+        hoja("Stock pendiente", ["Tienda", "SKU", "Valor en la Master", "Razón"], pend)
 
     retenidos = []
     for p in report.get("processes", []):
