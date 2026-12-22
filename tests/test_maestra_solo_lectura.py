@@ -38,3 +38,16 @@ def test_scheduler_auto_no_escribe(monkeypatch):
     monkeypatch.delenv("TABLASK_MAESTRA_SOLO_LECTURA", raising=False)
     out = run_scheduled_sync(db=None)
     assert out["ran"] is False
+
+
+def test_shopify_no_recibe_escrituras(monkeypatch):
+    from backend.connectors import shopify
+    monkeypatch.delenv("TABLASK_SHOPIFY_SOLO_LECTURA", raising=False)
+    monkeypatch.setattr(shopify.requests, "post", lambda *a, **k: pytest.fail("no debía salir a Shopify"))
+    c = shopify.ShopifyConnector.__new__(shopify.ShopifyConnector)
+    with pytest.raises(ValueError):
+        c.push_updates([{"sku": "X", "stock": "1"}], do_price=False, do_stock=True, dry_run=False)
+    with pytest.raises(ValueError):
+        c._inventory_set([])
+    with pytest.raises(ValueError):
+        c._price_bulk_update("gid://p/1", [])

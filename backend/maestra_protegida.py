@@ -24,8 +24,22 @@ MENSAJE = ("La Hoja master es de solo lectura para TablasK: la actualiza el viso
            "(archivos SYS y KYTE). TablasK solo la lee y la lleva a Shopify.")
 
 
+# Fase 3 de unificación (22-dic-2026): el visor (main) es también el único que
+# escribe en Shopify. TablasK solo lee la tienda y compara.
+MENSAJE_SHOPIFY = ("TablasK ya no escribe en Shopify: el envío se hace desde el visor de Kino "
+                   "(Admin → Shopify).")
+
+
+def _encendido(nombre: str) -> bool:
+    return os.getenv(nombre, "1").strip().lower() not in ("0", "false", "no", "off")
+
+
 def solo_lectura() -> bool:
-    return os.getenv("TABLASK_MAESTRA_SOLO_LECTURA", "1").strip().lower() not in ("0", "false", "no", "off")
+    return _encendido("TABLASK_MAESTRA_SOLO_LECTURA")
+
+
+def shopify_solo_lectura() -> bool:
+    return _encendido("TABLASK_SHOPIFY_SOLO_LECTURA")
 
 
 def _maestra_enlazada():

@@ -58,6 +58,9 @@ Todo fusionado en `main` y desplegado (PR #1 … #69):
   Master/Maestra (`write_sheet_data*`), el modo "auto" del scheduler no corre y la Revisión compara la Maestra tal cual
   contra Shopify (`POST /api/actualizar/desde-maestra`, botón «Revisar Hoja master → Shopify»). `TABLASK_MAESTRA_SOLO_LECTURA=0`
   vuelve al modo viejo. Hojas hijas (Shopi-Poe/Kino) siguen permitidas. Ver `docs/AVANCES.md` del visor: el envío a Shopify pasa al visor.
+- **Shopify en solo lectura (22-dic-2026, fase 3):** TablasK lee la tienda y compara; ninguna `mutation` sale
+  (`ShopifyConnector`). El envío lo hace el visor (Admin → Shopify). `TABLASK_SHOPIFY_SOLO_LECTURA=0` lo revierte.
+  Fusionar solo cuando el envío del visor esté probado en la tienda real.
 - **Pantalla "Actualizar"** (26-oct, rama `actualizar-con-un-archivo`): la app abre en
   una sola pantalla: subir el archivo del SYS → "Esto va a cambiar en Shopify" →
   Aprobar. También vigila una carpeta de Drive buzón cada 5 min y avisa por
