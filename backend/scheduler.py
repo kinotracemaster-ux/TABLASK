@@ -107,6 +107,12 @@ def run_scheduled_sync(db) -> dict:
     from .routers.logs import log_event
     from .propagation import propagate_changes
 
+    from .maestra_protegida import solo_lectura, MENSAJE
+    if solo_lectura():
+        # El modo "auto" escribía la Maestra y de ahí empujaba a Shopify. Ahora
+        # la Maestra la escribe el visor: usar el modo "review" (Maestra → Shopify).
+        return {"ran": False, "reason": MENSAJE + " Usá el modo «Revisar y avisar»."}
+
     invalidate_read_cache()  # leer fresco
 
     project = db.query(models.Project).filter(models.Project.master_connection_id.isnot(None)).first()

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Zap, XCircle, CheckCircle2, ShieldAlert, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useSoloLectura, AVISO_SOLO_LECTURA } from '../utils/soloLectura';
 
 const API = import.meta.env.VITE_API_URL || '';
 const DETAIL_LIMIT = 50;
@@ -18,6 +19,7 @@ export default function RunFlowModal({ procs, onClose, onDone }) {
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState(null);
   const [executing, setExecuting] = useState(false);
+  const soloLectura = useSoloLectura();
   const [result, setResult] = useState(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [detailTab, setDetailTab] = useState(null); // 'nuevas' | 'actualizaciones' | 'lavadero' | 'sugerencias'
@@ -428,10 +430,14 @@ export default function RunFlowModal({ procs, onClose, onDone }) {
 
             <div className="flex gap-2">
               <button onClick={onClose} className="text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-100 text-sm font-medium">Cancelar</button>
-              <button onClick={confirmRun} disabled={executing || !preview.batchIds.length || lowMatchBlocked}
-                className="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm disabled:opacity-50 flex items-center gap-2">
-                <Zap className="w-4 h-4" /> {executing ? 'Ejecutando...' : 'Confirmar y ejecutar'}
-              </button>
+              {soloLectura.maestra ? (
+                <span className="text-xs text-gray-500">{AVISO_SOLO_LECTURA}</span>
+              ) : (
+                <button onClick={confirmRun} disabled={executing || !preview.batchIds.length || lowMatchBlocked}
+                  className="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm disabled:opacity-50 flex items-center gap-2">
+                  <Zap className="w-4 h-4" /> {executing ? 'Ejecutando...' : 'Confirmar y ejecutar'}
+                </button>
+              )}
             </div>
           </>
         )}

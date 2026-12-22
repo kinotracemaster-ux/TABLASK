@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Send, CheckCircle2, X, Store } from 'lucide-react';
 import { ShopifyPushPreviewDetails, ShopifyPushResultSummary } from './ShopifyPushDetails';
+import { useSoloLectura, AVISO_SOLO_LECTURA } from '../utils/soloLectura';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -22,6 +23,7 @@ export default function ShopifyPushModal({ subId, subName, onClose, onDone }) {
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null);
+  const soloLectura = useSoloLectura();
 
   useEffect(() => { loadPreview(); /* eslint-disable-next-line */ }, []);
 
@@ -84,10 +86,14 @@ export default function ShopifyPushModal({ subId, subName, onClose, onDone }) {
 
             <div className="flex gap-2">
               <button onClick={onClose} className="text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-100 text-sm font-medium">Cancelar</button>
-              <button onClick={confirmSend} disabled={sending || preview.matched === 0}
-                className="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm disabled:opacity-50 flex items-center gap-2">
-                <Send className="w-4 h-4" /> {sending ? 'Enviando...' : 'Confirmar y enviar'}
-              </button>
+              {soloLectura.shopify ? (
+                <span className="text-xs text-gray-500">{AVISO_SOLO_LECTURA}</span>
+              ) : (
+                <button onClick={confirmSend} disabled={sending || preview.matched === 0}
+                  className="bg-green-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-green-700 text-sm disabled:opacity-50 flex items-center gap-2">
+                  <Send className="w-4 h-4" /> {sending ? 'Enviando...' : 'Confirmar y enviar'}
+                </button>
+              )}
             </div>
           </>
         )}

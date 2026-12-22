@@ -165,7 +165,7 @@ function Plegable({ title, children }) {
 }
 
 /** Lo que trae la revisión, armado para leer de un vistazo. */
-function Revision({ rev, busy, onAprobar, onDescartar }) {
+function Revision({ rev, busy, onAprobar, onDescartar, soloComparar }) {
   const report = rev.report || {};
   const stores = (report.stores || []).filter(s => s.status === 'ok');
   const filas = stores.flatMap(s => (s.changes || []).map(c => ({ ...c, tienda: s.name })));
@@ -236,16 +236,20 @@ function Revision({ rev, busy, onAprobar, onDescartar }) {
       )}
 
       <div className="flex items-center gap-3 flex-wrap pt-2">
-        <button onClick={onAprobar} disabled={!!busy}
-          className="flex items-center gap-2 text-base font-semibold text-white bg-indigo-600 rounded-xl px-6 py-3 hover:bg-indigo-700 disabled:opacity-50">
-          {busy === 'apply' ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-          {busy === 'apply' ? 'Actualizando Shopify…' : 'Aprobar y actualizar Shopify'}
-        </button>
+        {soloComparar ? (
+          <span className="text-sm text-gray-600">Solo comparación: el envío a Shopify se hace desde el visor de Kino (Admin → Shopify).</span>
+        ) : (
+          <button onClick={onAprobar} disabled={!!busy}
+            className="flex items-center gap-2 text-base font-semibold text-white bg-indigo-600 rounded-xl px-6 py-3 hover:bg-indigo-700 disabled:opacity-50">
+            {busy === 'apply' ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+            {busy === 'apply' ? 'Actualizando Shopify…' : 'Aprobar y actualizar Shopify'}
+          </button>
+        )}
         <button onClick={onDescartar} disabled={!!busy}
           className="flex items-center gap-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 rounded-xl px-4 py-3 hover:bg-gray-50 disabled:opacity-50">
           <XCircle className="w-4 h-4" /> Descartar
         </button>
-        {t.master_changes + t.master_new > 0 && (
+        {!soloComparar && t.master_changes + t.master_new > 0 && (
           <span className="text-xs text-gray-400 flex items-center gap-1">
             <Database className="w-3.5 h-3.5" /> También se actualiza la Tabla Maestra.
           </span>
@@ -320,6 +324,16 @@ export default function Actualizar() {
     setBusy(null);
   };
 
+  const desdeMaestra = async () => {
+    setBusy('maestra'); setMsg(null);
+    try {
+      const r = await fetch(`${API}/api/actualizar/desde-maestra`, { method: 'POST' });
+      if (!r.ok) setMsg(await extractError(r, 'No se pudo revisar la Hoja master.'));
+      await load();
+    } catch { setMsg('No se pudo conectar con el servidor.'); }
+    setBusy(null);
+  };
+
   const accion = async (kind) => {
     const rev = estado?.revision;
     if (!rev) return;
@@ -359,7 +373,24 @@ export default function Actualizar() {
           </div>
         )}
 
-        {!pendiente && (
+        {!pendiente && estado?.maestra_solo_lectura && (
+          <div className="bg-white rounded-2xl border p-6 text-center space-y-3">
+            <p className="text-sm text-gray-600">
+              La Hoja master la actualiza el <b>visor de Kino</b> (archivos SYS y KYTE).
+              Acá solo se compara la Hoja master con Shopify.
+            </p>
+            <button onClick={desdeMaestra} disabled={!!busy}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 disabled:opacity-60">
+              {busy === 'maestra' ? <Loader2 className="w-5 h-5 animate-spin" /> : <Database className="w-5 h-5" />}
+              {busy === 'maestra' ? 'Revisando… (puede tardar un minuto)' : 'Comparar Hoja master con Shopify'}
+            </button>
+            {estado?.tiendas?.length > 0 && (
+              <p className="text-sm text-gray-500">Se actualiza: <span className="font-medium text-gray-700">{estado.tiendas.join(', ')}</span></p>
+            )}
+          </div>
+        )}
+
+        {!pendiente && !estado?.maestra_solo_lectura && (
           <>
             <Soltar onFile={subir} busy={busy === 'upload'} />
             {estado?.tiendas?.length > 0 && (
@@ -385,8 +416,8 @@ export default function Actualizar() {
 
         {pendiente && (
           <>
-            <Revision rev={rev} busy={busy} onAprobar={() => accion('apply')} onDescartar={() => accion('discard')} />
-            <Soltar onFile={subir} busy={busy === 'upload'} compacta />
+            <Revision rev={rev} busy={busy} onAprobar={() => accion('apply')} onDescartar={() => accion('discard')} soloComparar={estado?.shopify_solo_lectura} />
+            {!estado?.maestra_solo_lectura && <Soltar onFile={subir} busy={busy === 'upload'} compacta />}
           </>
         )}
 

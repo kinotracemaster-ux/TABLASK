@@ -5,6 +5,7 @@ import requests
 from typing import List, Dict, Any, Tuple
 from .base import BaseConnector
 from ..sku_utils import normalize_sku_for_match, is_primary_variant_sku, strip_sku_label
+from ..maestra_protegida import MENSAJE_SHOPIFY, shopify_solo_lectura
 
 # Se fuerza el bundle de CAs de certifi (en vez del default de requests, que
 # puede quedar pisado por REQUESTS_CA_BUNDLE/SSL_CERT_FILE del contenedor de
@@ -134,6 +135,9 @@ class ShopifyConnector(BaseConnector):
     # --------------------------------------------------------------- graphql
     def _graphql(self, query: str, variables: Dict[str, Any] = None) -> Dict[str, Any]:
         """Ejecuta una consulta GraphQL con reintentos básicos ante throttling/5xx."""
+        # Único punto por donde sale toda escritura a la tienda.
+        if query.lstrip().startswith("mutation") and shopify_solo_lectura():
+            raise ValueError(MENSAJE_SHOPIFY)
         token = self._get_access_token()
         url = f"https://{self.domain}/admin/api/{self.api_version}/graphql.json"
         headers = {"X-Shopify-Access-Token": token, "Content-Type": "application/json"}
@@ -428,6 +432,8 @@ class ShopifyConnector(BaseConnector):
         preview_limit: cuántas líneas de `changes` devuelve el dry_run (300 por
         defecto; `changes_total` siempre trae el total real).
         """
+        if not dry_run and shopify_solo_lectura():
+            raise ValueError(MENSAJE_SHOPIFY)
         idx = self.index_variants_by_sku()
         matched, not_found = [], []
         for u in updates:

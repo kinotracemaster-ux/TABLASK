@@ -1,6 +1,8 @@
 """Config compartida de pytest: apunta la DB a un archivo temporal ANTES de
 importar el backend, para que los tests no toquen la base real y arranquen
 siempre limpios. Se ejecuta antes de recolectar los tests."""
+import pytest
+
 import os
 import pathlib
 import tempfile
@@ -27,3 +29,11 @@ def _init_con_clave(self, *args, **kwargs):
 
 
 _TestClient.__init__ = _init_con_clave
+
+
+@pytest.fixture(autouse=True)
+def _maestra_modo_viejo(monkeypatch):
+    """Los tests del motor Fuente → Maestra prueban el modo viejo (escribe la Maestra).
+    Las protecciones de solo lectura se prueban aparte (test_maestra_solo_lectura.py)."""
+    monkeypatch.setenv("TABLASK_MAESTRA_SOLO_LECTURA", "0")
+    monkeypatch.setenv("TABLASK_SHOPIFY_SOLO_LECTURA", "0")
